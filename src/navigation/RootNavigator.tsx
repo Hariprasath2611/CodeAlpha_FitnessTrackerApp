@@ -54,7 +54,23 @@ export function RootNavigator({ databaseState }: RootNavigatorProps) {
         })}
       >
         <Tab.Screen name="Dashboard" options={{ title: 'Overview' }}>
-          {() => <DashboardScreen databaseState={databaseState} />}
+          {({ navigation }) => (
+            <DashboardScreen
+              databaseState={databaseState}
+              onOpenWorkouts={() =>
+                navigation.navigate('Workouts', { screen: 'WorkoutHistory' })
+              }
+              onAddWorkout={() =>
+                navigation.navigate('Workouts', { screen: 'AddWorkout' })
+              }
+              onSelectWorkout={(workout) =>
+                navigation.navigate('Workouts', {
+                  screen: 'EditWorkout',
+                  params: { workoutId: workout.id },
+                })
+              }
+            />
+          )}
         </Tab.Screen>
         <Tab.Screen
           name="Workouts"
