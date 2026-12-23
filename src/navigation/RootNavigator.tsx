@@ -78,6 +78,7 @@ export function RootNavigator({ databaseState }: RootNavigatorProps) {
               onAddActivity={() =>
                 navigation.navigate('Activity', { screen: 'AddActivity' })
               }
+              onOpenProgress={() => navigation.navigate('Progress')}
             />
           )}
         </Tab.Screen>

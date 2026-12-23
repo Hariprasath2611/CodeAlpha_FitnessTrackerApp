@@ -18,6 +18,7 @@ import {
   formatSteps,
   getActivityForDate,
 } from '../utils/activitySummary';
+import { buildFitnessAnalyticsSnapshot } from '../utils/analyticsRange';
 import { formatLocalIsoDate } from '../utils/date';
 import { computeWorkoutSummary, formatCalories, formatDuration } from '../utils/workoutSummary';
 
@@ -28,6 +29,7 @@ interface DashboardScreenProps {
   readonly onSelectWorkout?: (workout: Workout) => void;
   readonly onOpenActivity?: () => void;
   readonly onAddActivity?: () => void;
+  readonly onOpenProgress?: () => void;
 }
 
 export function DashboardScreen({
@@ -37,6 +39,7 @@ export function DashboardScreen({
   onSelectWorkout,
   onOpenActivity,
   onAddActivity,
+  onOpenProgress,
 }: DashboardScreenProps) {
   const {
     workouts,
@@ -60,6 +63,16 @@ export function DashboardScreen({
   const todayActivity = useMemo(
     () => getActivityForDate(activities, todayDate),
     [activities, todayDate],
+  );
+  const weeklySnapshot = useMemo(
+    () =>
+      buildFitnessAnalyticsSnapshot({
+        period: '7d',
+        workouts,
+        activities,
+        referenceDate: todayDate,
+      }),
+    [activities, todayDate, workouts],
   );
   const schemaLabel =
     databaseState.schemaVersion !== null ? `v${databaseState.schemaVersion}` : 'Pending';
@@ -100,7 +113,7 @@ export function DashboardScreen({
         }
       >
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>Day 13 — Workouts & Daily Activity</Text>
+          <Text style={styles.eyebrow}>Day 14 — Progress & Analytics</Text>
           <Text style={styles.title}>{APP_CONFIG.name}</Text>
           <Text style={styles.subtitle}>
             All metrics reflect only records persisted in local SQLite storage.
@@ -239,6 +252,52 @@ export function DashboardScreen({
               <Text style={styles.primaryButtonText}>Log Workout</Text>
             </Pressable>
           ) : null}
+        </View>
+
+        <View style={styles.section} testID="dashboard-progress-overview">
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Progress Overview (7D)</Text>
+            {onOpenProgress ? (
+              <Pressable
+                onPress={onOpenProgress}
+                accessibilityRole="button"
+                accessibilityLabel="View full analytics"
+                testID="dashboard-open-progress-button"
+              >
+                <Text style={styles.sectionLink}>View Analytics</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={styles.activityCard}>
+            <View style={styles.activityGrid}>
+              <View style={styles.activityMetric} testID="dashboard-7d-workouts">
+                <Text style={styles.activityValue}>
+                  {weeklySnapshot.workouts.totalWorkouts}
+                </Text>
+                <Text style={styles.statLabel}>7D Workouts</Text>
+              </View>
+              <View style={styles.activityMetric} testID="dashboard-7d-duration">
+                <Text style={styles.activityValue}>
+                  {formatDuration(weeklySnapshot.workouts.totalDurationMinutes)}
+                </Text>
+                <Text style={styles.statLabel}>7D Duration</Text>
+              </View>
+              <View style={styles.activityMetric} testID="dashboard-7d-avg-steps">
+                <Text style={styles.activityValue}>
+                  {weeklySnapshot.activity.averageDailySteps !== null
+                    ? formatSteps(weeklySnapshot.activity.averageDailySteps)
+                    : '—'}
+                </Text>
+                <Text style={styles.statLabel}>Avg Steps</Text>
+              </View>
+            </View>
+            <Text style={styles.progressMetaNote}>
+              {weeklySnapshot.activity.recordedDays} of 7 days with activity logged
+              {weeklySnapshot.workouts.workoutsPerWeek !== null
+                ? ` · ${weeklySnapshot.workouts.workoutsPerWeek} workouts/wk`
+                : ''}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.card}>
@@ -431,6 +490,12 @@ const styles = StyleSheet.create({
     color: COLORS.surface,
     fontSize: FONT_SIZE.sm,
     fontWeight: '600',
+  },
+  progressMetaNote: {
+    marginTop: SPACING.sm,
+    fontSize: 11,
+    color: COLORS.textMuted,
+    textAlign: 'center',
   },
   card: {
     backgroundColor: COLORS.surface,
