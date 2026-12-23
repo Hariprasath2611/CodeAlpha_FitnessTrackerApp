@@ -1,16 +1,20 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
+import { GoalProgressBar } from '../components/GoalProgressBar';
 import { LoadingState } from '../components/LoadingState';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { WorkoutCard } from '../components/WorkoutCard';
 import { APP_CONFIG } from '../constants/app';
+import { DEFAULT_FITNESS_GOALS, GOAL_ROW_ID } from '../constants/goals';
 import { COLORS, FONT_SIZE, RADIUS, SPACING } from '../constants/theme';
+import { useDatabaseContext } from '../context/DatabaseContext';
 import { useDailyActivities } from '../hooks/useDailyActivities';
 import { useWorkouts } from '../hooks/useWorkouts';
 import type { DatabaseState } from '../types/database';
+import type { FitnessGoals } from '../types/goals';
 import type { Workout } from '../types/workout';
 import {
   formatActiveMinutes,
@@ -20,6 +24,7 @@ import {
 } from '../utils/activitySummary';
 import { buildFitnessAnalyticsSnapshot } from '../utils/analyticsRange';
 import { formatLocalIsoDate } from '../utils/date';
+import { computeFitnessGoalsProgress } from '../utils/goalProgress';
 import { computeWorkoutSummary, formatCalories, formatDuration } from '../utils/workoutSummary';
 
 interface DashboardScreenProps {
@@ -30,6 +35,7 @@ interface DashboardScreenProps {
   readonly onOpenActivity?: () => void;
   readonly onAddActivity?: () => void;
   readonly onOpenProgress?: () => void;
+  readonly onOpenGoals?: () => void;
 }
 
 export function DashboardScreen({
@@ -40,7 +46,17 @@ export function DashboardScreen({
   onOpenActivity,
   onAddActivity,
   onOpenProgress,
+  onOpenGoals,
 }: DashboardScreenProps) {
+  const { context, goalsRevision } = useDatabaseContext();
+  const [goals, setGoals] = useState<FitnessGoals>({
+    id: GOAL_ROW_ID,
+    dailySteps: DEFAULT_FITNESS_GOALS.dailySteps,
+    dailyActiveMinutes: DEFAULT_FITNESS_GOALS.dailyActiveMinutes,
+    weeklyWorkouts: DEFAULT_FITNESS_GOALS.weeklyWorkouts,
+    updatedAt: '',
+  });
+  const [goalsError, setGoalsError] = useState<string | null>(null);
   const {
     workouts,
     loading: workoutsLoading,
@@ -64,6 +80,33 @@ export function DashboardScreen({
     () => getActivityForDate(activities, todayDate),
     [activities, todayDate],
   );
+  useEffect(() => {
+    let active = true;
+
+    async function loadGoals(): Promise<void> {
+      if (!context) {
+        return;
+      }
+      try {
+        const loaded = await context.goalService.getGoals();
+        if (active) {
+          setGoals(loaded.goals);
+          setGoalsError(null);
+        }
+      } catch {
+        if (active) {
+          setGoalsError('Could not load saved fitness goals.');
+        }
+      }
+    }
+
+    void loadGoals();
+
+    return () => {
+      active = false;
+    };
+  }, [context, goalsRevision]);
+
   const weeklySnapshot = useMemo(
     () =>
       buildFitnessAnalyticsSnapshot({
@@ -73,6 +116,16 @@ export function DashboardScreen({
         referenceDate: todayDate,
       }),
     [activities, todayDate, workouts],
+  );
+  const goalsProgress = useMemo(
+    () =>
+      computeFitnessGoalsProgress({
+        goals,
+        workouts,
+        activities,
+        referenceDate: todayDate,
+      }),
+    [activities, goals, todayDate, workouts],
   );
   const schemaLabel =
     databaseState.schemaVersion !== null ? `v${databaseState.schemaVersion}` : 'Pending';
@@ -113,7 +166,7 @@ export function DashboardScreen({
         }
       >
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>Day 14 — Progress & Analytics</Text>
+          <Text style={styles.eyebrow}>{APP_CONFIG.milestone}</Text>
           <Text style={styles.title}>{APP_CONFIG.name}</Text>
           <Text style={styles.subtitle}>
             All metrics reflect only records persisted in local SQLite storage.
@@ -298,6 +351,75 @@ export function DashboardScreen({
                 : ''}
             </Text>
           </View>
+        </View>
+
+        <View style={styles.section} testID="dashboard-goals-section">
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Fitness Goals</Text>
+            {onOpenGoals ? (
+              <Pressable
+                onPress={onOpenGoals}
+                accessibilityRole="button"
+                accessibilityLabel="Edit fitness goals"
+                testID="dashboard-open-goals-button"
+              >
+                <Text style={styles.sectionLink}>Edit Goals</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {goalsError ? (
+            <View style={styles.inlineError} accessibilityRole="alert">
+              <Text style={styles.inlineErrorText}>{goalsError}</Text>
+            </View>
+          ) : (
+            <View style={styles.goalsCard}>
+              <View style={styles.goalRow} testID="dashboard-goal-steps">
+                <View style={styles.goalHeaderRow}>
+                  <Text style={styles.goalLabel}>Daily Steps</Text>
+                  <Text style={styles.goalMeta}>
+                    {goalsProgress.dailySteps.actual !== null
+                      ? `${formatSteps(goalsProgress.dailySteps.actual)} / ${formatSteps(goalsProgress.dailySteps.target)} (${goalsProgress.dailySteps.percentCompleted}%)`
+                      : `No data / ${formatSteps(goalsProgress.dailySteps.target)}`}
+                  </Text>
+                </View>
+                <GoalProgressBar
+                  percentCompleted={goalsProgress.dailySteps.percentCompleted}
+                  status={goalsProgress.dailySteps.status}
+                  accessibilityLabel={`Daily steps goal: ${goalsProgress.dailySteps.percentCompleted}%`}
+                />
+              </View>
+
+              <View style={styles.goalRow} testID="dashboard-goal-active-minutes">
+                <View style={styles.goalHeaderRow}>
+                  <Text style={styles.goalLabel}>Daily Active Minutes</Text>
+                  <Text style={styles.goalMeta}>
+                    {goalsProgress.dailyActiveMinutes.actual !== null
+                      ? `${formatActiveMinutes(goalsProgress.dailyActiveMinutes.actual)} / ${formatActiveMinutes(goalsProgress.dailyActiveMinutes.target)} (${goalsProgress.dailyActiveMinutes.percentCompleted}%)`
+                      : `No data / ${formatActiveMinutes(goalsProgress.dailyActiveMinutes.target)}`}
+                  </Text>
+                </View>
+                <GoalProgressBar
+                  percentCompleted={goalsProgress.dailyActiveMinutes.percentCompleted}
+                  status={goalsProgress.dailyActiveMinutes.status}
+                  accessibilityLabel={`Daily active minutes goal: ${goalsProgress.dailyActiveMinutes.percentCompleted}%`}
+                />
+              </View>
+
+              <View style={styles.goalRow} testID="dashboard-goal-weekly-workouts">
+                <View style={styles.goalHeaderRow}>
+                  <Text style={styles.goalLabel}>Weekly Workouts</Text>
+                  <Text style={styles.goalMeta}>
+                    {`${goalsProgress.weeklyWorkouts.actual ?? 0} / ${goalsProgress.weeklyWorkouts.target} (${goalsProgress.weeklyWorkouts.percentCompleted}%)`}
+                  </Text>
+                </View>
+                <GoalProgressBar
+                  percentCompleted={goalsProgress.weeklyWorkouts.percentCompleted}
+                  status={goalsProgress.weeklyWorkouts.status}
+                  accessibilityLabel={`Weekly workouts goal: ${goalsProgress.weeklyWorkouts.percentCompleted}%`}
+                />
+              </View>
+            </View>
+          )}
         </View>
 
         <View style={styles.card}>
@@ -496,6 +618,33 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     textAlign: 'center',
+  },
+  goalsCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+  },
+  goalRow: {
+    gap: SPACING.xs,
+  },
+  goalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  goalLabel: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: '600',
+    color: COLORS.text,
+  },
+  goalMeta: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textSecondary,
+    fontWeight: '500',
   },
   card: {
     backgroundColor: COLORS.surface,
