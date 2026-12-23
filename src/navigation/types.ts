@@ -16,4 +16,5 @@ export type RootTabParamList = {
   Dashboard: undefined;
   Workouts: NavigatorScreenParams<WorkoutStackParamList> | undefined;
   Activity: NavigatorScreenParams<ActivityStackParamList> | undefined;
+  Progress: undefined;
 };

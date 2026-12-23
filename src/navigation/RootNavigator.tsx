@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { COLORS, FONT_SIZE } from '../constants/theme';
 import { DashboardScreen } from '../screens/DashboardScreen';
+import { ProgressScreen } from '../screens/ProgressScreen';
 import type { DatabaseState } from '../types/database';
 import { ActivityNavigator } from './ActivityNavigator';
 import type { RootTabParamList } from './types';
@@ -21,6 +22,8 @@ function getTabIconName(routeName: keyof RootTabParamList, focused: boolean): Io
       return focused ? 'barbell' : 'barbell-outline';
     case 'Activity':
       return focused ? 'footsteps' : 'footsteps-outline';
+    case 'Progress':
+      return focused ? 'stats-chart' : 'stats-chart-outline';
   }
 }
 
@@ -88,6 +91,14 @@ export function RootNavigator({ databaseState }: RootNavigatorProps) {
           component={ActivityNavigator}
           options={{ title: 'Activity', headerShown: false }}
         />
+        <Tab.Screen name="Progress" options={{ title: 'Progress' }}>
+          {({ navigation }) => (
+            <ProgressScreen
+              onAddWorkout={() => navigation.navigate('Workouts', { screen: 'AddWorkout' })}
+              onAddActivity={() => navigation.navigate('Activity', { screen: 'AddActivity' })}
+            />
+          )}
+        </Tab.Screen>
       </Tab.Navigator>
     </NavigationContainer>
   );
