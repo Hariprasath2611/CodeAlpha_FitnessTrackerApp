@@ -1,15 +1,17 @@
 {
   "expo": {
-    "name": "CodeAlpha_FitnessTrackerApp",
-    "slug": "CodeAlpha_FitnessTrackerApp",
+    "name": "Fitness Tracker",
+    "slug": "codealpha-fitness-tracker-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.codealpha.fitnesstrackerapp"
     },
     "android": {
+      "package": "com.codealpha.fitnesstrackerapp",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -20,6 +22,9 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-sqlite"
+    ]
   }
 }
