@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { WorkoutForm } from '../components/WorkoutForm';
 import { DatabaseProvider, type DatabaseContextValue } from '../context/DatabaseContext';
@@ -315,9 +315,9 @@ describe('Workout UI components and screens', () => {
       );
 
       expect(await screen.findByText('No workouts stored yet')).toBeTruthy();
-      expect(screen.getByText('0')).toBeTruthy();
-      expect(screen.getByText('0 min')).toBeTruthy();
-      expect(screen.getByText('0 kcal')).toBeTruthy();
+      expect(within(screen.getByTestId('stat-total-workouts')).getByText('0')).toBeTruthy();
+      expect(within(screen.getByTestId('stat-total-duration')).getByText('0 min')).toBeTruthy();
+      expect(within(screen.getByTestId('stat-total-calories')).getByText('0 kcal')).toBeTruthy();
     });
 
     it('aggregates persisted workouts accurately', async () => {
@@ -344,9 +344,9 @@ describe('Workout UI components and screens', () => {
       );
 
       expect(await screen.findByText('Lift')).toBeTruthy();
-      expect(screen.getByText('2')).toBeTruthy();
-      expect(screen.getByText('75 min')).toBeTruthy();
-      expect(screen.getByText('550 kcal')).toBeTruthy();
+      expect(within(screen.getByTestId('stat-total-workouts')).getByText('2')).toBeTruthy();
+      expect(within(screen.getByTestId('stat-total-duration')).getByText('75 min')).toBeTruthy();
+      expect(within(screen.getByTestId('stat-total-calories')).getByText('550 kcal')).toBeTruthy();
     });
   });
 });

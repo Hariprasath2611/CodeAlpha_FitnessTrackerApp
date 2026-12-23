@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { COLORS, FONT_SIZE, RADIUS, SPACING } from '../constants/theme';
 import type { PeriodComparisonMetric } from '../types/analytics';
 
@@ -20,8 +20,8 @@ export function ComparisonRow({
   const previousText = metric.previousValue !== null ? formatValue(metric.previousValue) : '—';
 
   let badgeText = 'Insufficient data';
-  let badgeStyle = styles.badgeNeutral;
-  let badgeTextStyle = styles.badgeTextNeutral;
+  let badgeStyle: ViewStyle = styles.badgeNeutral;
+  let badgeTextStyle: TextStyle = styles.badgeTextNeutral;
 
   if (metric.status === 'no_previous_baseline') {
     badgeText =

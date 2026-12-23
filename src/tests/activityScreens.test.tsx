@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { DailyActivityForm } from '../components/DailyActivityForm';
 import { DatabaseProvider, type DatabaseContextValue } from '../context/DatabaseContext';
@@ -450,10 +450,16 @@ describe('Daily activity UI components and screens', () => {
       );
 
       expect(await screen.findByTestId('dashboard-today-activity-card')).toBeTruthy();
-      expect(screen.getByText('9,300')).toBeTruthy();
-      expect(screen.getByText('6.9 km')).toBeTruthy();
-      expect(screen.getByText('410 kcal')).toBeTruthy();
-      expect(screen.getByText('62 min')).toBeTruthy();
+      expect(within(screen.getByTestId('dashboard-today-steps')).getByText('9,300')).toBeTruthy();
+      expect(
+        within(screen.getByTestId('dashboard-today-distance')).getByText('6.9 km'),
+      ).toBeTruthy();
+      expect(
+        within(screen.getByTestId('dashboard-today-calories')).getByText('410 kcal'),
+      ).toBeTruthy();
+      expect(
+        within(screen.getByTestId('dashboard-today-active-minutes')).getByText('62 min'),
+      ).toBeTruthy();
     });
   });
 });
