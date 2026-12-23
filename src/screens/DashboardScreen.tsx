@@ -8,9 +8,17 @@ import { ScreenContainer } from '../components/ScreenContainer';
 import { WorkoutCard } from '../components/WorkoutCard';
 import { APP_CONFIG } from '../constants/app';
 import { COLORS, FONT_SIZE, RADIUS, SPACING } from '../constants/theme';
+import { useDailyActivities } from '../hooks/useDailyActivities';
 import { useWorkouts } from '../hooks/useWorkouts';
 import type { DatabaseState } from '../types/database';
 import type { Workout } from '../types/workout';
+import {
+  formatActiveMinutes,
+  formatDistanceKm,
+  formatSteps,
+  getActivityForDate,
+} from '../utils/activitySummary';
+import { formatLocalIsoDate } from '../utils/date';
 import { computeWorkoutSummary, formatCalories, formatDuration } from '../utils/workoutSummary';
 
 interface DashboardScreenProps {
@@ -18,6 +26,8 @@ interface DashboardScreenProps {
   readonly onOpenWorkouts?: () => void;
   readonly onAddWorkout?: () => void;
   readonly onSelectWorkout?: (workout: Workout) => void;
+  readonly onOpenActivity?: () => void;
+  readonly onAddActivity?: () => void;
 }
 
 export function DashboardScreen({
@@ -25,23 +35,50 @@ export function DashboardScreen({
   onOpenWorkouts,
   onAddWorkout,
   onSelectWorkout,
+  onOpenActivity,
+  onAddActivity,
 }: DashboardScreenProps) {
-  const { workouts, loading, refreshing, error, reload, refresh } = useWorkouts();
+  const {
+    workouts,
+    loading: workoutsLoading,
+    refreshing: workoutsRefreshing,
+    error: workoutsError,
+    reload: reloadWorkouts,
+    refresh: refreshWorkouts,
+  } = useWorkouts();
+  const {
+    activities,
+    loading: activitiesLoading,
+    refreshing: activitiesRefreshing,
+    error: activitiesError,
+    reload: reloadActivities,
+    refresh: refreshActivities,
+  } = useDailyActivities();
+
   const summary = useMemo(() => computeWorkoutSummary(workouts), [workouts]);
+  const todayDate = formatLocalIsoDate();
+  const todayActivity = useMemo(
+    () => getActivityForDate(activities, todayDate),
+    [activities, todayDate],
+  );
   const schemaLabel =
     databaseState.schemaVersion !== null ? `v${databaseState.schemaVersion}` : 'Pending';
 
-  if (loading && workouts.length === 0) {
+  const handleRefresh = (): void => {
+    void Promise.all([refreshWorkouts(), refreshActivities()]);
+  };
+
+  if (workoutsLoading && workouts.length === 0) {
     return <LoadingState message="Loading workout summary..." />;
   }
 
-  if (error && workouts.length === 0) {
+  if (workoutsError && workouts.length === 0) {
     return (
       <ErrorState
         title="Could not load summary"
-        message={error}
+        message={workoutsError}
         onRetry={() => {
-          void reload();
+          void reloadWorkouts();
         }}
         retryLabel="Retry"
       />
@@ -55,20 +92,18 @@ export function DashboardScreen({
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              void refresh();
-            }}
+            refreshing={workoutsRefreshing || activitiesRefreshing}
+            onRefresh={handleRefresh}
             tintColor={COLORS.primary}
             colors={[COLORS.primary]}
           />
         }
       >
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>Day 12 — Workout Management</Text>
+          <Text style={styles.eyebrow}>Day 13 — Workouts & Daily Activity</Text>
           <Text style={styles.title}>{APP_CONFIG.name}</Text>
           <Text style={styles.subtitle}>
-            Summary metrics reflect only workouts persisted in local SQLite storage.
+            All metrics reflect only records persisted in local SQLite storage.
           </Text>
         </View>
 
@@ -85,6 +120,88 @@ export function DashboardScreen({
             <Text style={styles.statValue}>{formatCalories(summary.totalCaloriesBurned)}</Text>
             <Text style={styles.statLabel}>Burned</Text>
           </View>
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Today&apos;s Activity</Text>
+            {onOpenActivity ? (
+              <Pressable
+                onPress={onOpenActivity}
+                accessibilityRole="button"
+                accessibilityLabel="Open Activity tab"
+                testID="dashboard-open-activity-button"
+              >
+                <Text style={styles.sectionLink}>Open Activity</Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {activitiesError ? (
+            <View style={styles.inlineError} accessibilityRole="alert">
+              <Text style={styles.inlineErrorText}>{activitiesError}</Text>
+              <Pressable
+                onPress={() => {
+                  void reloadActivities();
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.inlineRetryText}>Retry</Text>
+              </Pressable>
+            </View>
+          ) : activitiesLoading && activities.length === 0 ? (
+            <View style={styles.activityEmptyCard}>
+              <Text style={styles.activityEmptyText}>Loading today&apos;s activity...</Text>
+            </View>
+          ) : todayActivity ? (
+            <View style={styles.activityCard} testID="dashboard-today-activity-card">
+              <View style={styles.activityGrid}>
+                <View style={styles.activityMetric} testID="dashboard-today-steps">
+                  <Text style={styles.activityValue}>{formatSteps(todayActivity.steps)}</Text>
+                  <Text style={styles.statLabel}>Steps</Text>
+                </View>
+                <View style={styles.activityMetric} testID="dashboard-today-distance">
+                  <Text style={styles.activityValue}>
+                    {formatDistanceKm(todayActivity.distanceKm)}
+                  </Text>
+                  <Text style={styles.statLabel}>Distance</Text>
+                </View>
+                <View style={styles.activityMetric} testID="dashboard-today-calories">
+                  <Text style={styles.activityValue}>
+                    {formatCalories(todayActivity.caloriesBurned)}
+                  </Text>
+                  <Text style={styles.statLabel}>Calories</Text>
+                </View>
+                <View style={styles.activityMetric} testID="dashboard-today-active-minutes">
+                  <Text style={styles.activityValue}>
+                    {formatActiveMinutes(todayActivity.activeMinutes)}
+                  </Text>
+                  <Text style={styles.statLabel}>Active</Text>
+                </View>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.activityEmptyCard} testID="dashboard-activity-empty">
+              <Text style={styles.activityEmptyTitle}>No activity logged for today</Text>
+              <Text style={styles.activityEmptyText}>
+                Record today&apos;s steps, distance, calories, and active minutes manually.
+              </Text>
+              {onAddActivity ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={onAddActivity}
+                  accessibilityRole="button"
+                  accessibilityLabel="Log today's activity"
+                  testID="dashboard-add-activity-button"
+                >
+                  <Text style={styles.secondaryButtonText}>Log Activity</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          )}
         </View>
 
         <View style={styles.section}>
@@ -142,7 +259,7 @@ export function DashboardScreen({
           <View style={styles.divider} />
           <View style={styles.statusRow}>
             <Text style={styles.statusLabel}>Daily Activity Sensors</Text>
-            <Text style={styles.statusValue}>Not connected</Text>
+            <Text style={styles.statusValue}>Not connected (manual)</Text>
           </View>
         </View>
       </ScrollView>
@@ -218,6 +335,84 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.sm,
     fontWeight: '600',
     color: COLORS.primary,
+  },
+  activityCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.md,
+  },
+  activityGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  activityMetric: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  activityValue: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: '700',
+    color: COLORS.text,
+    textAlign: 'center',
+  },
+  activityEmptyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    alignItems: 'center',
+    gap: SPACING.xs,
+  },
+  activityEmptyTitle: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: '600',
+    color: COLORS.text,
+  },
+  activityEmptyText: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+  secondaryButton: {
+    marginTop: SPACING.xs,
+    paddingVertical: SPACING.xs + 2,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  secondaryButtonText: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+  inlineError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.errorSurface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.error,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    gap: SPACING.sm,
+  },
+  inlineErrorText: {
+    flex: 1,
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.error,
+  },
+  inlineRetryText: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.error,
   },
   primaryButton: {
     flexDirection: 'row',

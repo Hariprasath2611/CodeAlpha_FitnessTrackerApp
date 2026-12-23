@@ -69,6 +69,12 @@ export function RootNavigator({ databaseState }: RootNavigatorProps) {
                   params: { workoutId: workout.id },
                 })
               }
+              onOpenActivity={() =>
+                navigation.navigate('Activity', { screen: 'ActivityHistory' })
+              }
+              onAddActivity={() =>
+                navigation.navigate('Activity', { screen: 'AddActivity' })
+              }
             />
           )}
         </Tab.Screen>
