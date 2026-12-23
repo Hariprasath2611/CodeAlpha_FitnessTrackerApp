@@ -1,20 +1,38 @@
+import React from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ErrorBoundary, ErrorState, LoadingState } from './src/components';
+import { useDatabase } from './src/hooks';
+import { RootNavigator } from './src/navigation';
+
+function AppContent() {
+  const { state, retry } = useDatabase();
+
+  if (state.status === 'initializing' || state.status === 'idle') {
+    return <LoadingState message="Initializing local fitness database..." />;
+  }
+
+  if (state.status === 'error') {
+    return (
+      <ErrorState
+        title="Database Unavailable"
+        message={state.error ?? 'Failed to initialize local SQLite storage.'}
+        onRetry={retry}
+        retryLabel="Retry Initialization"
+      />
+    );
+  }
+
+  return <RootNavigator databaseState={state} />;
+}
 
 export default function App() {
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <ErrorBoundary>
+        <StatusBar style="dark" />
+        <AppContent />
+      </ErrorBoundary>
+    </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
