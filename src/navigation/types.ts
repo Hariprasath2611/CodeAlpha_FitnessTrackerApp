@@ -6,8 +6,14 @@ export type WorkoutStackParamList = {
   EditWorkout: { readonly workoutId: string };
 };
 
+export type ActivityStackParamList = {
+  ActivityHistory: undefined;
+  AddActivity: undefined;
+  EditActivity: { readonly activityId: string };
+};
+
 export type RootTabParamList = {
   Dashboard: undefined;
   Workouts: NavigatorScreenParams<WorkoutStackParamList> | undefined;
-  Activity: undefined;
+  Activity: NavigatorScreenParams<ActivityStackParamList> | undefined;
 };
