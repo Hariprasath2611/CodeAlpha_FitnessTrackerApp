@@ -150,6 +150,8 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs + 2,
+    minHeight: 36,
+    justifyContent: 'center',
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.surface,
     borderWidth: 1,

@@ -12,9 +12,15 @@ export type ActivityStackParamList = {
   EditActivity: { readonly activityId: string };
 };
 
+export type SettingsStackParamList = {
+  SettingsHome: undefined;
+  Goals: undefined;
+};
+
 export type RootTabParamList = {
   Dashboard: undefined;
   Workouts: NavigatorScreenParams<WorkoutStackParamList> | undefined;
   Activity: NavigatorScreenParams<ActivityStackParamList> | undefined;
   Progress: undefined;
+  Settings: NavigatorScreenParams<SettingsStackParamList> | undefined;
 };

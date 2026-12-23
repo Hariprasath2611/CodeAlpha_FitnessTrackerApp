@@ -7,6 +7,7 @@ import { DashboardScreen } from '../screens/DashboardScreen';
 import { ProgressScreen } from '../screens/ProgressScreen';
 import type { DatabaseState } from '../types/database';
 import { ActivityNavigator } from './ActivityNavigator';
+import { SettingsNavigator } from './SettingsNavigator';
 import type { RootTabParamList } from './types';
 import { WorkoutsNavigator } from './WorkoutsNavigator';
 
@@ -24,6 +25,8 @@ function getTabIconName(routeName: keyof RootTabParamList, focused: boolean): Io
       return focused ? 'footsteps' : 'footsteps-outline';
     case 'Progress':
       return focused ? 'stats-chart' : 'stats-chart-outline';
+    case 'Settings':
+      return focused ? 'settings' : 'settings-outline';
   }
 }
 
@@ -79,6 +82,7 @@ export function RootNavigator({ databaseState }: RootNavigatorProps) {
                 navigation.navigate('Activity', { screen: 'AddActivity' })
               }
               onOpenProgress={() => navigation.navigate('Progress')}
+              onOpenGoals={() => navigation.navigate('Settings', { screen: 'Goals' })}
             />
           )}
         </Tab.Screen>
@@ -100,6 +104,11 @@ export function RootNavigator({ databaseState }: RootNavigatorProps) {
             />
           )}
         </Tab.Screen>
+        <Tab.Screen
+          name="Settings"
+          component={SettingsNavigator}
+          options={{ title: 'Settings', headerShown: false }}
+        />
       </Tab.Navigator>
     </NavigationContainer>
   );
