@@ -40,6 +40,8 @@ async function buildTestProviderValue(): Promise<{
     retry: jest.fn(),
     workoutsRevision: 0,
     notifyWorkoutsChanged: notifySpy,
+    activitiesRevision: 0,
+    notifyActivitiesChanged: jest.fn(),
   };
 
   return { client, value, notifySpy };

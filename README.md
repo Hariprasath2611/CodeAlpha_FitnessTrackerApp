@@ -2,15 +2,15 @@
 
 A React Native, Expo, and TypeScript mobile Fitness Tracker application built with local SQLite persistence (`expo-sqlite`), strict validation, clean repository/service separation, and automated Jest + React Native Testing Library tests.
 
-> **Current Milestone:** **Day 12 — Workout Logging & Management Module** (built on top of the Day 11 foundation).
+> **Current Milestone:** **Day 13 — Daily Activity Tracking Module** (built on top of Day 11 foundation and Day 12 workout logging/management).
 
 ---
 
 ## Project Overview
 
-This repository provides an offline-first mobile app for logging, browsing, editing, and deleting workouts backed directly by local SQLite storage, alongside real database-backed summary metrics on the Dashboard.
+This repository provides an offline-first mobile app for logging, browsing, editing, and deleting workouts and daily activity records backed directly by local SQLite storage, with live database-backed summaries on the Dashboard.
 
-### Implemented (Day 11 + Day 12)
+### Implemented (Days 11–13)
 
 #### Day 11 — Foundation
 - Expo SDK 58 + React Native 0.88 + TypeScript (strict mode) initialization.
@@ -21,22 +21,27 @@ This repository provides an offline-first mobile app for logging, browsing, edit
 - Bottom-tab navigation shell (`Overview`, `Workouts`, `Activity`) with `ErrorBoundary`, `LoadingState`, `EmptyState`, `ErrorState`, and `ScreenContainer`.
 
 #### Day 12 — Workout Logging & Management
-- **Shared Database Context & Synchronization:** `DatabaseProvider` (`src/context/DatabaseContext.tsx`) exposes the initialized `FitnessDatabaseContext` plus workout revision invalidation so Dashboard and Workout History stay synchronized after creates, edits, and deletes.
-- **Workout Navigation Stack:** Nested `@react-navigation/native-stack` inside the `Workouts` tab (`WorkoutHistory`, `AddWorkout`, `EditWorkout`).
-- **Reusable Components:**
-  - `WorkoutForm` — keyboard-friendly form with workout name, category chip selector (`WORKOUT_CATEGORIES`), duration (min), calories (kcal), date (`YYYY-MM-DD`), optional notes, field-level error feedback, loading spinner, Save/Cancel controls, and double-submit protection.
-  - `WorkoutCard` — displays workout name, category badge, duration, calories burned, workout date, and optional notes preview.
-- **Screens:**
-  - `WorkoutsScreen` (`WorkoutHistory`) — chronological `FlatList` backed by `WorkoutService.listWorkouts()`, pull-to-refresh, Loading/Empty/Error+Retry states, Add Workout button, and tap-to-edit navigation.
-  - `AddWorkoutScreen` — creates workouts via `WorkoutService.createWorkout()` with form validation aligned to repository rules.
-  - `EditWorkoutScreen` — fetches workout by ID via `WorkoutService.getWorkoutById()`, handles missing records, updates via `WorkoutService.updateWorkout()`, and deletes via `Alert.alert` confirmation + `WorkoutService.deleteWorkout()`.
-  - `DashboardScreen` — displays only real persisted workout metrics (total workouts, total time, total calories burned, and latest workout) with zero fabricated data.
+- `DatabaseProvider` (`src/context/DatabaseContext.tsx`) with `workoutsRevision` invalidation.
+- Nested `@react-navigation/native-stack` inside the `Workouts` tab (`WorkoutHistory`, `AddWorkout`, `EditWorkout`).
+- Reusable `WorkoutForm` and `WorkoutCard` components.
+- Full create, history (`FlatList`), edit, delete (with confirmation), and real Dashboard workout summary integration.
 
-### Planned (Upcoming Milestones)
-- Manual daily activity entry, editing, and date-range history UI.
-- Progress charts and weekly/monthly aggregations derived from real saved records.
-- Optional device health/pedometer integration (only when real native APIs and permissions are properly configured and tested on physical hardware).
-- Physical Android device verification of native `expo-sqlite` persistence.
+#### Day 13 — Daily Activity Tracking
+- **Activity Data Fields:** `activityDate` (`YYYY-MM-DD`, unique per day), `steps` (non-negative integer), `distanceKm` (non-negative finite number), `caloriesBurned` (non-negative finite number), `activeMinutes` (non-negative integer).
+- **Validation & Summary Utilities:** `src/utils/activityForm.ts` (strict integer/decimal parsing rejecting `NaN`, `Infinity`, malformed strings, negative numbers, and invalid calendar dates, delegating final checks to `validateCreateDailyActivityInput`) and `src/utils/activitySummary.ts` (date lookup, totals, and display formatters).
+- **Reusable Components:** `DailyActivityForm` (keyboard-friendly numeric inputs, field-level errors, Save/Cancel, loading state, double-submit guard, service error banner) and `ActivityCard` (date, optional `Today` badge, steps, distance, calories, active minutes).
+- **Activity Navigation Stack:** Nested `@react-navigation/native-stack` (`ActivityNavigator`) inside the `Activity` tab (`ActivityHistory`, `AddActivity`, `EditActivity`).
+- **Screens:**
+  - `ActivityScreen` — Today's activity summary card (or genuine empty state when no record exists for today) + chronological `FlatList` history (newest first), pull-to-refresh, Loading/Empty/Error+Retry states, Add Activity button, and tap-to-edit.
+  - `AddActivityScreen` — creates records via `DailyActivityService.createActivity()`; rejects duplicate dates with a clear error message instead of silently overwriting existing data.
+  - `EditActivityScreen` — fetches record by ID, handles missing records, updates via `DailyActivityService.updateActivity()`, handles duplicate-date edit conflicts, and deletes with `Alert.alert` confirmation (preserving data on cancel).
+- **Synchronization & Dashboard Integration:** Extended `DatabaseProvider` with `activitiesRevision` / `notifyActivitiesChanged` (preserving `workoutsRevision`). Added a compact Today's Activity section on `DashboardScreen` with persisted steps, distance, calories burned, active minutes (or genuine empty state), and navigation to the Activity tab.
+
+### Current Limitations & Planned Features
+- **Manual entry only:** Automatic step counting, background sensors, Google Fit, Health Connect, and Apple Health are **not** implemented.
+- **No fabricated metrics:** Empty states appear whenever no database record exists.
+- Progress charts and weekly/monthly trend visualizations are planned for future milestones.
+- Physical Android verification of native `expo-sqlite` persistence remains pending.
 
 ---
 
@@ -59,39 +64,38 @@ This repository provides an offline-first mobile app for logging, browsing, edit
 ```text
 App.tsx                         # Entry point (SafeAreaProvider, ErrorBoundary, DatabaseProvider)
 src/
-  components/                   # EmptyState, ErrorBoundary, ErrorState, LoadingState, ScreenContainer, WorkoutCard, WorkoutForm
+  components/                   # ActivityCard, DailyActivityForm, EmptyState, ErrorBoundary, ErrorState, LoadingState, ScreenContainer, WorkoutCard, WorkoutForm
   constants/                    # App config, theme tokens, workout categories
-  context/                      # DatabaseContext & revision invalidation
+  context/                      # DatabaseContext (workoutsRevision & activitiesRevision)
   database/
     database.ts                 # Database connection, PRAGMAs, transaction helper
     migrations.ts               # Versioned migration runner & schema history
     schema.ts                   # SQLite table DDL and index definitions
     repositories/
       workoutRepository.ts      # Parameterized CRUD & filtered queries for workouts
-      dailyActivityRepository.ts# Parameterized CRUD, date-range queries, upsert for daily activity
-  hooks/                        # useDatabase, useWorkouts
+      dailyActivityRepository.ts# Parameterized CRUD, date-range queries, unique date handling
+  hooks/                        # useDatabase, useWorkouts, useDailyActivities
   models/                       # Validated row-to-domain model mappers (no unsafe casts)
-  navigation/                   # RootNavigator (tabs) & WorkoutsNavigator (native stack)
-  screens/                      # DashboardScreen, WorkoutsScreen, AddWorkoutScreen, EditWorkoutScreen, ActivityScreen
+  navigation/                   # RootNavigator (tabs), WorkoutsNavigator & ActivityNavigator (native stacks)
+  screens/                      # DashboardScreen, Workouts/Add/Edit screens, Activity/Add/Edit screens
   services/                     # databaseService singleton, WorkoutService, DailyActivityService
   tests/                        # Jest unit, service-flow, and RNTL screen tests
   types/                        # Domain, row, query, and database interfaces
-  utils/                        # date, errors, id, validation, workoutForm, workoutSummary
+  utils/                        # date, errors, id, validation, workoutForm, workoutSummary, activityForm, activitySummary
 ```
 
 ---
 
-## Validation Behavior
+## Daily Activity Validation Rules
 
-Form validation (`src/utils/workoutForm.ts`) parses user input and delegates directly to `validateCreateWorkoutInput` (`src/utils/validation.ts`) so UI validation and repository validation share a single source of truth:
-- **Name:** Required, trimmed, max 120 characters.
-- **Category:** Must be a supported `WorkoutCategory`.
-- **Duration (minutes):** Required, finite number `> 0`.
-- **Calories burned:** Required, finite number `>= 0`.
-- **Workout date:** Required real calendar date in `YYYY-MM-DD` format.
-- **Notes:** Optional, trimmed (empty strings normalized to `null`), max 1000 characters.
+Form validation (`src/utils/activityForm.ts`) strictly parses user input before delegating to `validateCreateDailyActivityInput` (`src/utils/validation.ts`):
+- **Activity date:** Required real calendar date in `YYYY-MM-DD` format (unique across `daily_activities`).
+- **Steps:** Required whole integer `>= 0` (rejects decimals, negatives, `NaN`, `Infinity`, malformed text).
+- **Distance (km):** Required finite decimal `>= 0`.
+- **Calories burned (kcal):** Required finite decimal `>= 0`.
+- **Active minutes:** Required whole integer `>= 0`.
 
-No SQL exists inside UI components; all reads and writes flow through `WorkoutService` → `WorkoutRepository` using parameterized queries.
+No SQL exists inside UI components; all reads and writes flow through `DailyActivityService` → `DailyActivityRepository` using parameterized queries.
 
 ---
 
@@ -112,15 +116,15 @@ Tables:
 
 ```bash
 npm install
-npm start              # Start Expo dev server
-npm run android        # Open on Android emulator/device
-npm run ios            # Open on iOS simulator/device (macOS)
-npm run web            # Open in web browser
-npm test               # Run Jest unit & screen tests
-npm run typecheck      # Run TypeScript check (tsc --noEmit)
-npm run lint           # Run ESLint across the repository
-npm run export:android # Validate Android Hermes bundle export
-npx expo-doctor        # Validate Expo dependency compatibility
+npm start                                           # Start Expo dev server
+npm run android                                     # Open on Android emulator/device
+npm run ios                                         # Open on iOS simulator/device (macOS)
+npm run web                                         # Open in web browser
+npm test -- --runInBand                             # Run Jest unit & screen tests
+npm run typecheck                                   # Run TypeScript check (tsc --noEmit)
+npm run lint                                        # Run ESLint across the repository
+npx --yes expo-doctor                               # Validate Expo dependency compatibility
+npm run export:android -- --output-dir .expo-export-check # Validate Android Hermes bundle export
 ```
 
 ---
@@ -128,5 +132,4 @@ npx expo-doctor        # Validate Expo dependency compatibility
 ## Testing & Android Verification Status
 
 - Automated unit, service-flow, and React Native Testing Library screen tests run against a deterministic in-memory `SqlDatabaseClient` double (`src/tests/helpers/mockDatabase.ts`).
-- **Physical Android Verification:** Native `expo-sqlite` persistence on a physical Android device or emulator has **not** yet been verified from this workstation environment. Mocked tests and JS bundle export validate logic and bundling only—on-device create/edit/delete/force-close/reopen verification remains pending via Expo Go (or a development build if needed for the SDK version).
-- No device step-count sensors or fabricated workout/activity records are used in Day 12.
+- **Physical Android Verification:** Native `expo-sqlite` persistence on a physical Android device or emulator has **not** yet been verified from this environment. Mocked tests and JS bundle export validate logic and bundling only—on-device create/edit/delete/force-close/reopen verification remains pending.
