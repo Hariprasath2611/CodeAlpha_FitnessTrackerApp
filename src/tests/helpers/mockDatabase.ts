@@ -1,5 +1,6 @@
 import type {
   DailyActivityRow,
+  FitnessGoalsRow,
   SqlBindValue,
   SqlDatabaseClient,
   SqlRunResult,
@@ -16,6 +17,7 @@ interface MockDatabaseSnapshot {
   migrations: SchemaMigrationRecord[];
   workouts: WorkoutRow[];
   dailyActivities: DailyActivityRow[];
+  fitnessGoals: FitnessGoalsRow[];
   tables: string[];
   indexes: string[];
 }
@@ -31,6 +33,7 @@ export class InMemorySqlDatabase implements SqlDatabaseClient {
   private migrations: SchemaMigrationRecord[] = [];
   private workouts: WorkoutRow[] = [];
   private dailyActivities: DailyActivityRow[] = [];
+  private fitnessGoals: FitnessGoalsRow[] = [];
 
   private throwIfConfigured(): void {
     if (this.failNextWith) {
@@ -45,6 +48,7 @@ export class InMemorySqlDatabase implements SqlDatabaseClient {
       migrations: this.migrations.map((row) => ({ ...row })),
       workouts: this.workouts.map((row) => ({ ...row })),
       dailyActivities: this.dailyActivities.map((row) => ({ ...row })),
+      fitnessGoals: this.fitnessGoals.map((row) => ({ ...row })),
       tables: [...this.tables],
       indexes: [...this.indexes],
     };
@@ -54,6 +58,7 @@ export class InMemorySqlDatabase implements SqlDatabaseClient {
     this.migrations = snapshot.migrations;
     this.workouts = snapshot.workouts;
     this.dailyActivities = snapshot.dailyActivities;
+    this.fitnessGoals = snapshot.fitnessGoals;
     this.tables.clear();
     snapshot.tables.forEach((t) => this.tables.add(t));
     this.indexes.clear();
@@ -249,6 +254,24 @@ export class InMemorySqlDatabase implements SqlDatabaseClient {
       return { changes: 1, lastInsertRowId: 0 };
     }
 
+    if (normalized.startsWith('INSERT INTO fitness_goals')) {
+      const [id, daily_steps, daily_active_minutes, weekly_workouts, updated_at] = params;
+      const existingIndex = this.fitnessGoals.findIndex((row) => row.id === String(id));
+      const record: FitnessGoalsRow = {
+        id: String(id),
+        daily_steps: Number(daily_steps),
+        daily_active_minutes: Number(daily_active_minutes),
+        weekly_workouts: Number(weekly_workouts),
+        updated_at: String(updated_at),
+      };
+      if (existingIndex !== -1) {
+        this.fitnessGoals[existingIndex] = record;
+      } else {
+        this.fitnessGoals.push(record);
+      }
+      return { changes: 1, lastInsertRowId: 1 };
+    }
+
     if (normalized.startsWith('DELETE FROM daily_activities WHERE id = ?')) {
       const id = params[0];
       const before = this.dailyActivities.length;
@@ -318,6 +341,15 @@ export class InMemorySqlDatabase implements SqlDatabaseClient {
         result = result.slice(offset, offset + limit);
       }
 
+      return result as T[];
+    }
+
+    if (normalized.includes('FROM fitness_goals')) {
+      let result = [...this.fitnessGoals];
+      if (normalized.includes('WHERE id = ?')) {
+        const id = String(params[0]);
+        result = result.filter((row) => row.id === id);
+      }
       return result as T[];
     }
 

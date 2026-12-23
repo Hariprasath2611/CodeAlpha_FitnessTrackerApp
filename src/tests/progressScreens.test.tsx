@@ -36,6 +36,8 @@ async function buildTestProviderValue(): Promise<{
     notifyWorkoutsChanged: jest.fn(),
     activitiesRevision: 0,
     notifyActivitiesChanged: jest.fn(),
+    goalsRevision: 0,
+    notifyGoalsChanged: jest.fn(),
   };
 
   return { client, value };

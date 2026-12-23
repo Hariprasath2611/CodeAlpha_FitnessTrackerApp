@@ -1,37 +1,55 @@
 # CodeAlpha Fitness Tracker App
 
-A React Native, Expo, and TypeScript mobile Fitness Tracker application built with local SQLite persistence (`expo-sqlite`), strict validation, clean repository/service separation, progress analytics, and automated Jest + React Native Testing Library tests.
+An offline-first React Native, Expo, and TypeScript mobile Fitness Tracker application built with local SQLite persistence (`expo-sqlite`), strict validation, repository/service separation, fitness progress analytics, configurable goals, settings, and automated Jest + React Native Testing Library tests.
 
-> **Current Milestone:** **Day 14 — Fitness Progress Analytics & Insights** (built on top of Day 11 foundation, Day 12 workout management, and Day 13 daily activity tracking).
-
----
-
-## Project Overview
-
-This repository provides an offline-first mobile app for logging workouts and daily activity records, viewing real database-backed summaries, and analyzing fitness progress over time—without fabricated data or unimplemented sensor claims.
-
-### Implemented (Days 11–14)
-
-- **Day 11 — Foundation:** Expo SDK 58 + React Native 0.88 + strict TypeScript architecture, `expo-sqlite` schema/indexes/versioned migrations, `WorkoutRepository`, `DailyActivityRepository`, services, typed errors, reusable UI states, and bottom-tab navigation.
-- **Day 12 — Workout Logging & Management:** `DatabaseProvider` synchronization (`workoutsRevision`), `WorkoutsNavigator` native stack (`WorkoutHistory`, `AddWorkout`, `EditWorkout`), reusable `WorkoutForm`/`WorkoutCard`, full CRUD with delete confirmation, and live Dashboard workout summary.
-- **Day 13 — Daily Activity Tracking:** Strict activity validation & summary utilities, `DailyActivityForm`/`ActivityCard`, `ActivityNavigator` native stack (`ActivityHistory`, `AddActivity`, `EditActivity`), duplicate-date protection (no silent overwrites), `activitiesRevision` invalidation, and live Dashboard Today's Activity summary.
-- **Day 14 — Fitness Progress Analytics & Insights:**
-  - **Analytics Domain & Comparison Layer:** Pure calculation functions (`src/utils/analytics.ts`, `src/utils/analyticsRange.ts`) for workout count, duration, recorded workout calories, average duration, workout frequency, daily activity totals, averages over *recorded* days only, most active day, and previous-period comparisons with safe zero-baseline handling.
-  - **Supported Date Ranges:** Last 7 days (`7D`), Last 30 days (`30D`), Last 90 days (`90D`), All available records (`All`), and validated Custom range (`YYYY-MM-DD`, end date >= start date).
-  - **Accessible Visualizations:** Zero-dependency React Native primitive bar charts (`AnalyticsBarChart`) for Workout Duration by Day, Workout Frequency by Day, Daily Steps Over Time, and Daily Distance Over Time—distinguishing missing/unrecorded days (`null`) from real `0` values, with horizontal scroll on longer ranges and accessible text summaries.
-  - **Dedicated `Progress` Tab (`ProgressScreen`):** Period selector, Workout Insights, Daily Activity Insights, Previous Period Comparison, charts, independent source error banners (`Promise.allSettled` via `AnalyticsService`), empty states with direct logging actions, and pull-to-refresh.
-  - **Dashboard Progress Overview:** Compact 7-day Progress Overview card on `DashboardScreen` showing live workout count/duration, recorded activity days, average daily steps, and a `View Analytics` link to the `Progress` tab.
-  - **Live Synchronization:** `useAnalytics` listens to both `workoutsRevision` and `activitiesRevision`.
+> **Project Status:** **Complete (Days 11–15)** — all planned software modules implemented, tested, linted, typechecked, exported for Android, and pushed cleanly to `origin/main`. Native physical-device QA remains pending until run on an Android device or emulator.
 
 ---
 
-## Metric Definitions & Data Limitations
+## Complete Feature List
 
-- **Workout calories vs. Activity calories:** Displayed **separately** and never summed together to avoid double-counting overlapping measurements.
-- **Missing days are not zero:** Unrecorded daily activity days are tracked explicitly (`unrecordedDays` and dashed chart placeholders labeled `"no data recorded"`) and excluded from average denominators.
-- **Previous-period comparisons:** Compares the selected period (`7D`, `30D`, `90D`, `Custom`) against the immediately preceding period of equal calendar duration. Percentage change is omitted (`no_previous_baseline`) when the previous value is `0` or absent. Comparisons are omitted for `All records`.
-- **Manual entry only:** Automatic step counting, background sensors, Google Fit, Health Connect, and Apple Health are **not** implemented.
-- **Zero fabricated data:** Empty states appear whenever no SQLite records exist for a period.
+- **Local SQLite Persistence (Schema v2):**
+  - `schema_migrations`, `workouts`, `daily_activities`, and `fitness_goals` tables.
+  - Transaction-safe, idempotent versioned migrations (v1 → v2 preserves all existing workouts and activity records).
+  - Parameterized SQL exclusively inside repository classes; zero SQL inside UI components.
+- **Workout Logging & Management:**
+  - Create, browse chronologically, edit, and delete workouts (with confirmation dialog).
+  - Name, category (`cardio`, `strength`, `flexibility`, `sports`, `hiit`, `walking`, `cycling`, `other`), duration (min), calories burned (kcal), date (`YYYY-MM-DD`), optional notes.
+  - Strict validation, loading/empty/error+retry states, pull-to-refresh, and double-submit protection.
+- **Daily Activity Tracking:**
+  - Manual daily logging, editing, and deletion (with confirmation dialog) for `activityDate`, `steps`, `distanceKm`, `caloriesBurned`, and `activeMinutes`.
+  - Unique date enforcement with clear duplicate-date error handling (never silently overwrites data).
+  - Today's Activity summary card plus chronological `FlatList` history.
+- **Fitness Progress Analytics & Insights (`Progress` tab):**
+  - Preset date ranges (`7D`, `30D`, `90D`, `All`) plus validated `Custom` date range.
+  - Workout Insights, Daily Activity Insights (missing days excluded from averages), and Previous Period Comparisons (safe zero-baseline handling).
+  - Separate display of workout calories and daily activity calories to avoid double-counting.
+  - Four accessible React Native primitive bar charts (Workout Duration, Workout Frequency, Daily Steps, Daily Distance) distinguishing real `0` values from unrecorded `null` days.
+- **Configurable Fitness Goals:**
+  - Daily step goal, daily active-minutes goal, and weekly workout-count goal stored in SQLite (`fitness_goals`).
+  - Sensible editable defaults (8,000 steps/day, 30 min/day, 4 workouts/week) with strict positive-integer & range validation.
+  - Progress bars showing target, actual, remaining/exceeded values, percentage completed, and honest `no_data` state when today's activity is missing.
+- **Live Dashboard:**
+  - Overall workout summary & latest workout card.
+  - Today's Activity summary.
+  - Compact 7-day Progress Overview.
+  - Live Fitness Goals progress bars.
+  - Automatic synchronization across all screens via `DatabaseProvider` (`workoutsRevision`, `activitiesRevision`, `goalsRevision`).
+- **Settings (`Settings` tab):**
+  - App name, version (`APP_CONFIG`), and schema version.
+  - Working navigation to Manage Fitness Goals.
+  - Data & Privacy details (local SQLite only, no account/cloud sync/tracking).
+  - Manual data-entry limitations and About section.
+
+---
+
+## Local Storage & Known Limitations
+
+- **Local-only storage:** All workouts, daily activities, and fitness goals live exclusively on-device in SQLite (`fitness_tracker.db`, `PRAGMA foreign_keys = ON;`, `PRAGMA journal_mode = WAL;`).
+- **No cloud sync or authentication:** No backend, user accounts, or third-party analytics exist in this version.
+- **Manual data entry only:** Automatic step counting, background sensors, Google Fit, Health Connect, and Apple Health are **not** implemented.
+- **No fabricated metrics:** Empty states appear honestly whenever no records exist.
+- **Separate calorie metrics:** Workout calories and daily activity calories are never summed together.
 
 ---
 
@@ -43,8 +61,8 @@ This repository provides an offline-first mobile app for logging workouts and da
 | Language | TypeScript `~6.0.3` (strict mode) |
 | Navigation | React Navigation v7 (`native`, `bottom-tabs`, `native-stack`) |
 | Persistence | `expo-sqlite` (`~58.0.20`) |
-| Charts | Custom accessible React Native primitive bar charts (no extra native dependency needed) |
-| Testing | Jest `~30.5.2`, `jest-expo` `~58.0.18`, `@testing-library/react-native` |
+| Charts & Progress | Custom accessible React Native primitive visualizations |
+| Testing | Jest `~30.5.2`, `jest-expo` `~58.0.18`, `@testing-library/react-native` `^14.1.1` |
 | Linting | ESLint `^9.39.5`, `eslint-config-expo` `~58.0.4` |
 | Icons | `@expo/vector-icons` (`Ionicons`) + `expo-font` |
 
@@ -55,32 +73,27 @@ This repository provides an offline-first mobile app for logging workouts and da
 ```text
 App.tsx                         # SafeAreaProvider, ErrorBoundary, DatabaseProvider
 src/
-  components/                   # ActivityCard, AnalyticsBarChart, ComparisonRow, DailyActivityForm, EmptyState, ErrorBoundary, ErrorState, LoadingState, PeriodSelector, ScreenContainer, WorkoutCard, WorkoutForm
-  constants/                    # App config, theme tokens, workout categories
-  context/                      # DatabaseContext (workoutsRevision & activitiesRevision)
-  database/                     # SQLite init, migrations, schema, workoutRepository, dailyActivityRepository
-  hooks/                        # useDatabase, useWorkouts, useDailyActivities, useAnalytics
+  components/                   # ActivityCard, AnalyticsBarChart, ComparisonRow, DailyActivityForm, EmptyState, ErrorBoundary, ErrorState, GoalCard, GoalForm, GoalProgressBar, LoadingState, PeriodSelector, ScreenContainer, WorkoutCard, WorkoutForm
+  constants/                    # app, goals, theme, workouts
+  context/                      # DatabaseContext (workoutsRevision, activitiesRevision, goalsRevision)
+  database/
+    database.ts                 # Connection, PRAGMAs, transaction helper
+    migrations.ts               # v1 initial schema & v2 fitness_goals migration (APP_MIGRATIONS)
+    schema.ts                   # SQLite table DDL and index definitions
+    repositories/               # workoutRepository, dailyActivityRepository, goalRepository
+  hooks/                        # useDatabase, useWorkouts, useDailyActivities, useAnalytics, useGoals
   models/                       # Validated row-to-domain mappers
-  navigation/                   # RootNavigator (Dashboard, Workouts, Activity, Progress), WorkoutsNavigator, ActivityNavigator
-  screens/                      # DashboardScreen, Workouts/Add/Edit screens, Activity/Add/Edit screens, ProgressScreen
-  services/                     # databaseService, WorkoutService, DailyActivityService, AnalyticsService
-  tests/                        # Jest unit, service, and RNTL screen tests
-  types/                        # workout, activity, database, analytics interfaces
-  utils/                        # date, errors, id, validation, workoutForm, workoutSummary, activityForm, activitySummary, analytics, analyticsRange
+  navigation/                   # RootNavigator (5 tabs), WorkoutsNavigator, ActivityNavigator, SettingsNavigator
+  screens/                      # Dashboard, Workouts/Add/Edit, Activity/Add/Edit, Progress, Goals, Settings
+  services/                     # databaseService, WorkoutService, DailyActivityService, AnalyticsService, GoalService
+  tests/                        # Jest unit, persistence/migration, service, and RNTL screen tests
+  types/                        # workout, activity, database, analytics, goals interfaces
+  utils/                        # date, errors, id, validation, workoutForm/Summary, activityForm/Summary, analytics/Range, goalValidation/Progress
 ```
 
 ---
 
-## Database Schema (v1)
-
-SQLite PRAGMAs applied on open: `PRAGMA foreign_keys = ON;` and `PRAGMA journal_mode = WAL;`.
-- `schema_migrations` (`version`, `name`, `applied_at`)
-- `workouts` (`id`, `name`, `category`, `duration_minutes`, `calories_burned`, `workout_date`, `notes`, `created_at`)
-- `daily_activities` (`id`, `activity_date UNIQUE`, `steps`, `distance_km`, `calories_burned`, `active_minutes`)
-
----
-
-## Installation & Development Commands
+## Setup & Development Commands
 
 ```bash
 npm install
@@ -88,16 +101,22 @@ npm start                                                # Start Expo dev server
 npm run android                                          # Open on Android emulator/device
 npm run ios                                              # Open on iOS simulator/device (macOS)
 npm run web                                              # Open in web browser
-npm test -- --runInBand                                  # Run Jest unit & screen tests
+npm test -- --runInBand                                  # Run all Jest unit & screen tests
 npm run typecheck                                        # Run TypeScript check (tsc --noEmit)
 npm run lint                                             # Run ESLint across the repository
 npx --yes expo-doctor                                    # Validate Expo dependency compatibility
 npm run export:android -- --output-dir .expo-export-check # Validate Android Hermes bundle export
 ```
 
+## Android Build Instructions
+
+- **Quick JS Bundle Verification:** `npm run export:android -- --output-dir .expo-export-check`
+- **Local Development / Release Build:** `npx expo run:android` (requires local Android Studio / SDK)
+- **Cloud Build with EAS:** `npx eas-cli@latest build --platform android --profile development` (or `--profile production`)
+
 ---
 
-## Testing & Android Verification Status
+## Testing & Physical Android QA Status
 
-- Automated unit, service, and React Native Testing Library tests run against a deterministic in-memory `SqlDatabaseClient` double (`src/tests/helpers/mockDatabase.ts`).
-- **Physical Android Verification:** Native `expo-sqlite` persistence and chart rendering on a physical Android device or emulator have **not** yet been verified from this environment. Mocked tests and Hermes bundle export validate logic and bundling only.
+- Automated unit, migration/persistence, service, and React Native Testing Library tests execute against a deterministic in-memory `SqlDatabaseClient` double (`src/tests/helpers/mockDatabase.ts`).
+- **Physical Android Verification:** Native `expo-sqlite` persistence, app restart survival, smaller-screen scrolling, and keyboard behavior on a physical Android device or emulator have **not** yet been verified from this environment.

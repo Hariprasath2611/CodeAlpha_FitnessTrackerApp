@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { COLORS, FONT_SIZE, RADIUS, SPACING } from '../constants/theme';
 import type { GoalProgressMetric } from '../types/goals';
 import { GoalProgressBar } from './GoalProgressBar';
@@ -17,8 +17,8 @@ export function GoalCard({ title, periodLabel, metric, formatValue, testID }: Go
   const targetText = formatValue(metric.target);
 
   let statusLabel = `${metric.percentCompleted}%`;
-  let statusBadgeStyle = styles.badgeDefault;
-  let statusTextStyle = styles.badgeTextDefault;
+  let statusBadgeStyle: ViewStyle = styles.badgeDefault;
+  let statusTextStyle: TextStyle = styles.badgeTextDefault;
   let detailText = `${formatValue(metric.remaining)} remaining`;
 
   if (metric.status === 'no_data') {
