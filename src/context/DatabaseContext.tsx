@@ -11,6 +11,8 @@ export interface DatabaseContextValue {
   readonly notifyWorkoutsChanged: () => void;
   readonly activitiesRevision: number;
   readonly notifyActivitiesChanged: () => void;
+  readonly goalsRevision: number;
+  readonly notifyGoalsChanged: () => void;
 }
 
 const DatabaseContext = createContext<DatabaseContextValue | null>(null);
@@ -25,6 +27,7 @@ export function DatabaseProvider({ children, value }: DatabaseProviderProps) {
   const database = useDatabase();
   const [workoutsRevision, setWorkoutsRevision] = useState(0);
   const [activitiesRevision, setActivitiesRevision] = useState(0);
+  const [goalsRevision, setGoalsRevision] = useState(0);
 
   const notifyWorkoutsChanged = useCallback(() => {
     setWorkoutsRevision((current) => current + 1);
@@ -32,6 +35,10 @@ export function DatabaseProvider({ children, value }: DatabaseProviderProps) {
 
   const notifyActivitiesChanged = useCallback(() => {
     setActivitiesRevision((current) => current + 1);
+  }, []);
+
+  const notifyGoalsChanged = useCallback(() => {
+    setGoalsRevision((current) => current + 1);
   }, []);
 
   const providedValue = useMemo<DatabaseContextValue>(
@@ -44,13 +51,17 @@ export function DatabaseProvider({ children, value }: DatabaseProviderProps) {
         notifyWorkoutsChanged,
         activitiesRevision,
         notifyActivitiesChanged,
+        goalsRevision,
+        notifyGoalsChanged,
       },
     [
       activitiesRevision,
       database.context,
       database.retry,
       database.state,
+      goalsRevision,
       notifyActivitiesChanged,
+      notifyGoalsChanged,
       notifyWorkoutsChanged,
       value,
       workoutsRevision,

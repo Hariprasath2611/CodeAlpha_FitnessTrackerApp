@@ -2,6 +2,7 @@ export const SCHEMA_TABLES = {
   migrations: 'schema_migrations',
   workouts: 'workouts',
   dailyActivities: 'daily_activities',
+  fitnessGoals: 'fitness_goals',
 } as const;
 
 export const CREATE_SCHEMA_MIGRATIONS_TABLE_SQL = `
@@ -50,4 +51,14 @@ CREATE TABLE IF NOT EXISTS ${SCHEMA_TABLES.dailyActivities} (
 export const CREATE_DAILY_ACTIVITIES_INDEXES_SQL = `
 CREATE INDEX IF NOT EXISTS idx_daily_activities_date
   ON ${SCHEMA_TABLES.dailyActivities}(activity_date DESC);
+`.trim();
+
+export const CREATE_FITNESS_GOALS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS ${SCHEMA_TABLES.fitnessGoals} (
+  id TEXT PRIMARY KEY NOT NULL,
+  daily_steps INTEGER NOT NULL CHECK(daily_steps >= 1 AND daily_steps <= 100000),
+  daily_active_minutes INTEGER NOT NULL CHECK(daily_active_minutes >= 1 AND daily_active_minutes <= 1440),
+  weekly_workouts INTEGER NOT NULL CHECK(weekly_workouts >= 1 AND weekly_workouts <= 35),
+  updated_at TEXT NOT NULL
+);
 `.trim();

@@ -9,6 +9,7 @@ import { DatabaseError, getErrorMessage } from '../utils/errors';
 import {
   CREATE_DAILY_ACTIVITIES_INDEXES_SQL,
   CREATE_DAILY_ACTIVITIES_TABLE_SQL,
+  CREATE_FITNESS_GOALS_TABLE_SQL,
   CREATE_SCHEMA_MIGRATIONS_TABLE_SQL,
   CREATE_WORKOUTS_INDEXES_SQL,
   CREATE_WORKOUTS_TABLE_SQL,
@@ -21,6 +22,9 @@ interface SchemaMigrationRow {
   readonly applied_at: string;
 }
 
+/**
+ * Initial v1 schema migrations (preserved for backward compatibility with v1 tests).
+ */
 export const INITIAL_MIGRATIONS: readonly MigrationDefinition[] = [
   {
     version: 1,
@@ -32,6 +36,22 @@ export const INITIAL_MIGRATIONS: readonly MigrationDefinition[] = [
       await db.execAsync(CREATE_DAILY_ACTIVITIES_INDEXES_SQL);
     },
   },
+];
+
+export const FITNESS_GOALS_MIGRATION: MigrationDefinition = {
+  version: 2,
+  name: 'add_fitness_goals_table',
+  up: async (db: SqlDatabaseClient): Promise<void> => {
+    await db.execAsync(CREATE_FITNESS_GOALS_TABLE_SQL);
+  },
+};
+
+/**
+ * Full ordered migration list applied during application startup.
+ */
+export const APP_MIGRATIONS: readonly MigrationDefinition[] = [
+  ...INITIAL_MIGRATIONS,
+  FITNESS_GOALS_MIGRATION,
 ];
 
 function sortAndValidateMigrations(
