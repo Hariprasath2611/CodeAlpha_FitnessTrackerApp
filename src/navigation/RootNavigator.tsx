@@ -5,9 +5,9 @@ import { NavigationContainer } from '@react-navigation/native';
 import { COLORS, FONT_SIZE } from '../constants/theme';
 import { ActivityScreen } from '../screens/ActivityScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
-import { WorkoutsScreen } from '../screens/WorkoutsScreen';
 import type { DatabaseState } from '../types/database';
 import type { RootTabParamList } from './types';
+import { WorkoutsNavigator } from './WorkoutsNavigator';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
@@ -56,7 +56,11 @@ export function RootNavigator({ databaseState }: RootNavigatorProps) {
         <Tab.Screen name="Dashboard" options={{ title: 'Overview' }}>
           {() => <DashboardScreen databaseState={databaseState} />}
         </Tab.Screen>
-        <Tab.Screen name="Workouts" component={WorkoutsScreen} options={{ title: 'Workouts' }} />
+        <Tab.Screen
+          name="Workouts"
+          component={WorkoutsNavigator}
+          options={{ title: 'Workouts', headerShown: false }}
+        />
         <Tab.Screen name="Activity" component={ActivityScreen} options={{ title: 'Activity' }} />
       </Tab.Navigator>
     </NavigationContainer>
