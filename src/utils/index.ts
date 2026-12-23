@@ -4,6 +4,8 @@ export * from './analytics';
 export * from './analyticsRange';
 export * from './date';
 export * from './errors';
+export * from './goalProgress';
+export * from './goalValidation';
 export * from './id';
 export * from './validation';
 export * from './workoutForm';
