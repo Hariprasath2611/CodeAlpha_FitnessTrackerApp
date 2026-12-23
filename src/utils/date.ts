@@ -1,4 +1,5 @@
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Validates that a string is a real calendar date in YYYY-MM-DD format.
@@ -54,4 +55,57 @@ export function formatLocalIsoDate(date: Date = new Date()): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function parseIsoDateToUtcMs(date: string): number {
+  if (!isValidIsoDate(date)) {
+    throw new Error(`Invalid ISO calendar date: "${date}".`);
+  }
+  const [year, month, day] = date.split('-').map(Number);
+  return Date.UTC(year, month - 1, day);
+}
+
+/**
+ * Shifts a valid YYYY-MM-DD date by the given integer number of calendar days.
+ */
+export function shiftIsoDate(date: string, deltaDays: number): string {
+  if (!Number.isInteger(deltaDays)) {
+    throw new Error(`deltaDays must be an integer. Received: ${String(deltaDays)}.`);
+  }
+  const shifted = new Date(parseIsoDateToUtcMs(date) + deltaDays * MS_PER_DAY);
+  const year = String(shifted.getUTCFullYear()).padStart(4, '0');
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Returns the inclusive number of calendar days between startDate and endDate.
+ */
+export function countInclusiveDays(startDate: string, endDate: string): number {
+  const startMs = parseIsoDateToUtcMs(startDate);
+  const endMs = parseIsoDateToUtcMs(endDate);
+  if (endMs < startMs) {
+    throw new Error(`endDate (${endDate}) must not be earlier than startDate (${startDate}).`);
+  }
+  return Math.round((endMs - startMs) / MS_PER_DAY) + 1;
+}
+
+/**
+ * Enumerates every calendar date (inclusive) from startDate to endDate in ascending order.
+ */
+export function enumerateIsoDates(startDate: string, endDate: string): string[] {
+  const totalDays = countInclusiveDays(startDate, endDate);
+  const dates: string[] = [];
+  for (let offset = 0; offset < totalDays; offset += 1) {
+    dates.push(shiftIsoDate(startDate, offset));
+  }
+  return dates;
+}
+
+/**
+ * Short display label (MM-DD) for compact chart axes.
+ */
+export function formatShortDateLabel(isoDate: string): string {
+  return isValidIsoDate(isoDate) ? isoDate.slice(5) : isoDate;
 }
