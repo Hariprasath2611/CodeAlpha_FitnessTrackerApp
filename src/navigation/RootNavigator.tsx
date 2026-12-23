@@ -3,9 +3,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { COLORS, FONT_SIZE } from '../constants/theme';
-import { ActivityScreen } from '../screens/ActivityScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import type { DatabaseState } from '../types/database';
+import { ActivityNavigator } from './ActivityNavigator';
 import type { RootTabParamList } from './types';
 import { WorkoutsNavigator } from './WorkoutsNavigator';
 
@@ -77,7 +77,11 @@ export function RootNavigator({ databaseState }: RootNavigatorProps) {
           component={WorkoutsNavigator}
           options={{ title: 'Workouts', headerShown: false }}
         />
-        <Tab.Screen name="Activity" component={ActivityScreen} options={{ title: 'Activity' }} />
+        <Tab.Screen
+          name="Activity"
+          component={ActivityNavigator}
+          options={{ title: 'Activity', headerShown: false }}
+        />
       </Tab.Navigator>
     </NavigationContainer>
   );
