@@ -2,11 +2,11 @@ import React from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary, ErrorState, LoadingState } from './src/components';
-import { useDatabase } from './src/hooks';
+import { DatabaseProvider, useDatabaseContext } from './src/context';
 import { RootNavigator } from './src/navigation';
 
 function AppContent() {
-  const { state, retry } = useDatabase();
+  const { state, retry } = useDatabaseContext();
 
   if (state.status === 'initializing' || state.status === 'idle') {
     return <LoadingState message="Initializing local fitness database..." />;
@@ -30,8 +30,10 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <StatusBar style="dark" />
-        <AppContent />
+        <DatabaseProvider>
+          <StatusBar style="dark" />
+          <AppContent />
+        </DatabaseProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );
