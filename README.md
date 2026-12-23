@@ -1,38 +1,42 @@
 # CodeAlpha Fitness Tracker App
 
-A React Native, Expo, and TypeScript mobile Fitness Tracker application built with local SQLite persistence (`expo-sqlite`), strict validation, clean repository/service separation, and automated Jest tests.
+A React Native, Expo, and TypeScript mobile Fitness Tracker application built with local SQLite persistence (`expo-sqlite`), strict validation, clean repository/service separation, and automated Jest + React Native Testing Library tests.
 
-> **Current Milestone:** **Day 11 — Project Foundation** (architecture, database schema, migration engine, typed repositories/services, navigation shell, reusable UI states, and unit tests).
+> **Current Milestone:** **Day 12 — Workout Logging & Management Module** (built on top of the Day 11 foundation).
 
 ---
 
 ## Project Overview
 
-This repository establishes a maintainable, offline-first foundation for tracking workouts and daily physical activity on mobile devices without premature feature bloat or fabricated sensor data.
+This repository provides an offline-first mobile app for logging, browsing, editing, and deleting workouts backed directly by local SQLite storage, alongside real database-backed summary metrics on the Dashboard.
 
-### Implemented (Day 11)
+### Implemented (Day 11 + Day 12)
 
+#### Day 11 — Foundation
 - Expo SDK 58 + React Native 0.88 + TypeScript (strict mode) initialization.
-- Modular `src/` architecture separating constants, types, models, database, repositories, services, hooks, navigation, screens, components, utilities, and tests.
-- Local SQLite database infrastructure (`expo-sqlite`) with:
-  - `schema_migrations`, `workouts`, and `daily_activities` tables
-  - Primary keys, `CHECK` constraints, `UNIQUE` date constraint, and query indexes
-  - Sequential, transaction-safe versioned migration engine
-  - Typed `SqlDatabaseClient` adapter enabling deterministic unit testing without unsafe casts
-- Typed `WorkoutRepository` and `DailyActivityRepository` with parameterized SQL CRUD operations, date and date-range queries, and daily activity upsert by date.
-- Application-level `WorkoutService`, `DailyActivityService`, singleton `databaseService`, and `useDatabase` initialization hook.
-- Strict input validation, calendar date validation, runtime SQLite row-to-model mapping, and typed error classes (`ValidationError`, `DatabaseError`, `NotFoundError`).
+- Modular `src/` architecture separating constants, types, models, database, repositories, services, context, hooks, navigation, screens, components, utilities, and tests.
+- Local SQLite database infrastructure (`expo-sqlite`) with `schema_migrations`, `workouts`, and `daily_activities` tables, `CHECK`/`UNIQUE` constraints, indexes, and transaction-safe versioned migrations.
+- Typed `WorkoutRepository`, `DailyActivityRepository`, `WorkoutService`, `DailyActivityService`, and singleton `databaseService`.
+- Strict input validation, calendar date validation, runtime row-to-model mapping, and typed errors (`ValidationError`, `DatabaseError`, `NotFoundError`).
 - Bottom-tab navigation shell (`Overview`, `Workouts`, `Activity`) with `ErrorBoundary`, `LoadingState`, `EmptyState`, `ErrorState`, and `ScreenContainer`.
-- ESLint (`eslint-config-expo` flat config), Jest (`jest-expo`), TypeScript strict checking, and Android bundle export scripts.
-- Automated unit tests covering database initialization, migrations, rollback behavior, repository CRUD, validation, corrupted row detection, and error handling.
+
+#### Day 12 — Workout Logging & Management
+- **Shared Database Context & Synchronization:** `DatabaseProvider` (`src/context/DatabaseContext.tsx`) exposes the initialized `FitnessDatabaseContext` plus workout revision invalidation so Dashboard and Workout History stay synchronized after creates, edits, and deletes.
+- **Workout Navigation Stack:** Nested `@react-navigation/native-stack` inside the `Workouts` tab (`WorkoutHistory`, `AddWorkout`, `EditWorkout`).
+- **Reusable Components:**
+  - `WorkoutForm` — keyboard-friendly form with workout name, category chip selector (`WORKOUT_CATEGORIES`), duration (min), calories (kcal), date (`YYYY-MM-DD`), optional notes, field-level error feedback, loading spinner, Save/Cancel controls, and double-submit protection.
+  - `WorkoutCard` — displays workout name, category badge, duration, calories burned, workout date, and optional notes preview.
+- **Screens:**
+  - `WorkoutsScreen` (`WorkoutHistory`) — chronological `FlatList` backed by `WorkoutService.listWorkouts()`, pull-to-refresh, Loading/Empty/Error+Retry states, Add Workout button, and tap-to-edit navigation.
+  - `AddWorkoutScreen` — creates workouts via `WorkoutService.createWorkout()` with form validation aligned to repository rules.
+  - `EditWorkoutScreen` — fetches workout by ID via `WorkoutService.getWorkoutById()`, handles missing records, updates via `WorkoutService.updateWorkout()`, and deletes via `Alert.alert` confirmation + `WorkoutService.deleteWorkout()`.
+  - `DashboardScreen` — displays only real persisted workout metrics (total workouts, total time, total calories burned, and latest workout) with zero fabricated data.
 
 ### Planned (Upcoming Milestones)
-
-- Interactive workout creation, editing, deletion, search, and category filtering UI.
-- Manual daily activity entry and editing UI.
-- Dashboard summaries, weekly/monthly aggregations, and progress charts derived from real saved records.
-- Optional device health/pedometer integration (only when real native sensor APIs and permissions are properly configured and tested on physical hardware).
-- End-to-end verification on a physical Android device or emulator.
+- Manual daily activity entry, editing, and date-range history UI.
+- Progress charts and weekly/monthly aggregations derived from real saved records.
+- Optional device health/pedometer integration (only when real native APIs and permissions are properly configured and tested on physical hardware).
+- Physical Android device verification of native `expo-sqlite` persistence.
 
 ---
 
@@ -42,21 +46,22 @@ This repository establishes a maintainable, offline-first foundation for trackin
 | --- | --- |
 | Framework | React Native `0.88.2`, Expo SDK `58.1.5` |
 | Language | TypeScript `~6.0.3` (strict mode) |
-| Navigation | React Navigation v7 (`@react-navigation/native`, `@react-navigation/bottom-tabs`) |
+| Navigation | React Navigation v7 (`native`, `bottom-tabs`, `native-stack`) |
 | Persistence | `expo-sqlite` (`~58.0.20`) |
-| Testing | Jest `~30.5.2`, `jest-expo` `~58.0.18` |
+| Testing | Jest `~30.5.2`, `jest-expo` `~58.0.18`, `@testing-library/react-native` |
 | Linting | ESLint `^9.39.5`, `eslint-config-expo` `~58.0.4` |
-| Icons | `@expo/vector-icons` (`Ionicons`) |
+| Icons | `@expo/vector-icons` (`Ionicons`) + `expo-font` |
 
 ---
 
 ## Architecture
 
 ```text
-App.tsx                         # Entry point (SafeAreaProvider, ErrorBoundary, DB bootstrap)
+App.tsx                         # Entry point (SafeAreaProvider, ErrorBoundary, DatabaseProvider)
 src/
-  components/                   # Reusable UI states (Loading, Empty, Error, ErrorBoundary, ScreenContainer)
-  constants/                    # App config, design tokens, workout categories
+  components/                   # EmptyState, ErrorBoundary, ErrorState, LoadingState, ScreenContainer, WorkoutCard, WorkoutForm
+  constants/                    # App config, theme tokens, workout categories
+  context/                      # DatabaseContext & revision invalidation
   database/
     database.ts                 # Database connection, PRAGMAs, transaction helper
     migrations.ts               # Versioned migration runner & schema history
@@ -64,15 +69,29 @@ src/
     repositories/
       workoutRepository.ts      # Parameterized CRUD & filtered queries for workouts
       dailyActivityRepository.ts# Parameterized CRUD, date-range queries, upsert for daily activity
-  hooks/                        # useDatabase bootstrap/retry hook
+  hooks/                        # useDatabase, useWorkouts
   models/                       # Validated row-to-domain model mappers (no unsafe casts)
-  navigation/                   # RootNavigator bottom-tab shell & route param types
-  screens/                      # Foundation screens (Dashboard, Workouts, Activity)
-  services/                     # Database context singleton, WorkoutService, DailyActivityService
-  tests/                        # Jest unit tests & in-memory SqlDatabaseClient double
+  navigation/                   # RootNavigator (tabs) & WorkoutsNavigator (native stack)
+  screens/                      # DashboardScreen, WorkoutsScreen, AddWorkoutScreen, EditWorkoutScreen, ActivityScreen
+  services/                     # databaseService singleton, WorkoutService, DailyActivityService
+  tests/                        # Jest unit, service-flow, and RNTL screen tests
   types/                        # Domain, row, query, and database interfaces
-  utils/                        # Date helpers, ID generator, typed errors, input validators
+  utils/                        # date, errors, id, validation, workoutForm, workoutSummary
 ```
+
+---
+
+## Validation Behavior
+
+Form validation (`src/utils/workoutForm.ts`) parses user input and delegates directly to `validateCreateWorkoutInput` (`src/utils/validation.ts`) so UI validation and repository validation share a single source of truth:
+- **Name:** Required, trimmed, max 120 characters.
+- **Category:** Must be a supported `WorkoutCategory`.
+- **Duration (minutes):** Required, finite number `> 0`.
+- **Calories burned:** Required, finite number `>= 0`.
+- **Workout date:** Required real calendar date in `YYYY-MM-DD` format.
+- **Notes:** Optional, trimmed (empty strings normalized to `null`), max 1000 characters.
+
+No SQL exists inside UI components; all reads and writes flow through `WorkoutService` → `WorkoutRepository` using parameterized queries.
 
 ---
 
@@ -82,82 +101,32 @@ SQLite PRAGMAs applied on initialization:
 - `PRAGMA foreign_keys = ON;`
 - `PRAGMA journal_mode = WAL;`
 
-### `schema_migrations`
-
-| Column | Type | Constraints |
-| --- | --- | --- |
-| `version` | `INTEGER` | `PRIMARY KEY NOT NULL` |
-| `name` | `TEXT` | `NOT NULL` |
-| `applied_at` | `TEXT` | `NOT NULL` |
-
-### `workouts`
-
-| Column | Type | Constraints |
-| --- | --- | --- |
-| `id` | `TEXT` | `PRIMARY KEY NOT NULL` |
-| `name` | `TEXT` | `NOT NULL CHECK(length(trim(name)) > 0)` |
-| `category` | `TEXT` | `NOT NULL CHECK(category IN (...))` |
-| `duration_minutes` | `REAL` | `NOT NULL CHECK(duration_minutes > 0)` |
-| `calories_burned` | `REAL` | `NOT NULL CHECK(calories_burned >= 0)` |
-| `workout_date` | `TEXT` | `NOT NULL CHECK(length(workout_date) = 10)` |
-| `notes` | `TEXT` | Nullable |
-| `created_at` | `TEXT` | `NOT NULL` |
-
-Indexes:
-- `idx_workouts_workout_date` on `workouts(workout_date DESC)`
-- `idx_workouts_category` on `workouts(category)`
-- `idx_workouts_date_created` on `workouts(workout_date DESC, created_at DESC)`
-
-### `daily_activities`
-
-| Column | Type | Constraints |
-| --- | --- | --- |
-| `id` | `TEXT` | `PRIMARY KEY NOT NULL` |
-| `activity_date` | `TEXT` | `NOT NULL UNIQUE CHECK(length(activity_date) = 10)` |
-| `steps` | `INTEGER` | `NOT NULL CHECK(steps >= 0)` |
-| `distance_km` | `REAL` | `NOT NULL CHECK(distance_km >= 0)` |
-| `calories_burned` | `REAL` | `NOT NULL CHECK(calories_burned >= 0)` |
-| `active_minutes` | `INTEGER` | `NOT NULL CHECK(active_minutes >= 0)` |
-
-Indexes:
-- `idx_daily_activities_date` on `daily_activities(activity_date DESC)`
+Tables:
+- `schema_migrations` (`version`, `name`, `applied_at`)
+- `workouts` (`id`, `name`, `category`, `duration_minutes`, `calories_burned`, `workout_date`, `notes`, `created_at`) with indexes on `workout_date DESC`, `category`, and `(workout_date DESC, created_at DESC)`.
+- `daily_activities` (`id`, `activity_date UNIQUE`, `steps`, `distance_km`, `calories_burned`, `active_minutes`) with index on `activity_date DESC`.
 
 ---
 
-## Installation
-
-1. Clone the repository:
-   ```bash
-   git clone <repository-url>
-   cd CodeAlpha_FitnessTrackerApp
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
----
-
-## Development Commands
+## Installation & Development Commands
 
 ```bash
+npm install
 npm start              # Start Expo dev server
 npm run android        # Open on Android emulator/device
 npm run ios            # Open on iOS simulator/device (macOS)
 npm run web            # Open in web browser
-npm test               # Run Jest unit tests
-npm run typecheck      # Run TypeScript compiler check (tsc --noEmit)
+npm test               # Run Jest unit & screen tests
+npm run typecheck      # Run TypeScript check (tsc --noEmit)
 npm run lint           # Run ESLint across the repository
-npm run export:android # Validate Android JS bundle export
+npm run export:android # Validate Android Hermes bundle export
 npx expo-doctor        # Validate Expo dependency compatibility
 ```
 
 ---
 
-## Testing Notes
+## Testing & Android Verification Status
 
-Automated unit tests execute against a deterministic in-memory `SqlDatabaseClient` double in `src/tests/helpers/mockDatabase.ts`. They verify validation rules, migration ordering/rollback, transaction error handling, parameterized SQL generation, repository CRUD, and row-mapping safety.
-
-> **Important:** Mocked unit tests do **not** replace native SQLite execution on a physical Android/iOS device. Physical device testing of `expo-sqlite` persistence, app restarts, and navigation remains pending until a device/emulator build is run.
-
-No step-count sensors or fabricated activity values are integrated in Day 11.
+- Automated unit, service-flow, and React Native Testing Library screen tests run against a deterministic in-memory `SqlDatabaseClient` double (`src/tests/helpers/mockDatabase.ts`).
+- **Physical Android Verification:** Native `expo-sqlite` persistence on a physical Android device or emulator has **not** yet been verified from this workstation environment. Mocked tests and JS bundle export validate logic and bundling only—on-device create/edit/delete/force-close/reopen verification remains pending via Expo Go (or a development build if needed for the SDK version).
+- No device step-count sensors or fabricated workout/activity records are used in Day 12.

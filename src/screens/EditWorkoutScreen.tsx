@@ -24,37 +24,57 @@ export function EditWorkoutScreen({ navigation, route }: EditWorkoutScreenProps)
   const [loadError, setLoadError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const deletingRef = useRef(false);
 
-  const loadWorkout = useCallback(async (): Promise<void> => {
-    if (!context) {
-      setLoading(false);
-      setLoadError('Database is not initialized.');
-      return;
-    }
-
-    setLoading(true);
-    setNotFound(false);
-    setLoadError(null);
-
-    try {
-      const record = await context.workoutService.getWorkoutById(workoutId);
-      if (!record) {
-        setWorkout(null);
-        setNotFound(true);
-      } else {
-        setWorkout(record);
-      }
-    } catch (error) {
-      setLoadError(getErrorMessage(error, 'Failed to load workout details.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [context, workoutId]);
+  const retryLoad = useCallback(() => {
+    setReloadToken((current) => current + 1);
+  }, []);
 
   useEffect(() => {
-    void loadWorkout();
-  }, [loadWorkout]);
+    let active = true;
+
+    async function fetchWorkout(): Promise<void> {
+      if (!context) {
+        if (active) {
+          setLoading(false);
+          setLoadError('Database is not initialized.');
+        }
+        return;
+      }
+
+      setLoading(true);
+      setNotFound(false);
+      setLoadError(null);
+
+      try {
+        const record = await context.workoutService.getWorkoutById(workoutId);
+        if (!active) {
+          return;
+        }
+        if (!record) {
+          setWorkout(null);
+          setNotFound(true);
+        } else {
+          setWorkout(record);
+        }
+      } catch (error) {
+        if (active) {
+          setLoadError(getErrorMessage(error, 'Failed to load workout details.'));
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void fetchWorkout();
+
+    return () => {
+      active = false;
+    };
+  }, [context, reloadToken, workoutId]);
 
   const handleUpdate = async (input: CreateWorkoutInput): Promise<void> => {
     if (!context) {
@@ -128,9 +148,7 @@ export function EditWorkoutScreen({ navigation, route }: EditWorkoutScreenProps)
       <ErrorState
         title="Could not load workout"
         message={loadError}
-        onRetry={() => {
-          void loadWorkout();
-        }}
+        onRetry={retryLoad}
         retryLabel="Retry"
       />
     );
